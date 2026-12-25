@@ -1,44 +1,29 @@
-using TMPro;
 using Unity.Collections;
 using UnityEngine;
-using UnityEngine.InputSystem;
-using UnityEngine.UI;
 
 public class NewtonFractalGenerator : MonoBehaviour
 {
-    [Header("3D Target Surfaces")]
-    [SerializeField] private Renderer plateRenderer;
+    [Header("Rotating 3D Cube")]
     [SerializeField] private Renderer cubeRenderer;
-    [SerializeField] private GameObject plateContainer;
-    [SerializeField] private GameObject cubeContainer;
+    [SerializeField] private Transform cubeTransform;
+    [SerializeField] private Vector3 cubeRotationSpeed = new Vector3(15f, 24f, 8f);
 
-    [Header("Fractal Settings")]
-    [SerializeField] private int textureSize = 256;
-    [SerializeField] private int maxIterations = 28;
+    [Header("Fractal Animation")]
+    [SerializeField] private int textureSize = 384;
+    [SerializeField] private int maxIterations = 26;
     [SerializeField] private float zoomCycleSpeed = 0.35f;
     [SerializeField] private float scrollSpeed = 0.45f;
-
-    [Header("UI Controls")]
-    [SerializeField] private TextMeshProUGUI statusText;
-    [SerializeField] private TextMeshProUGUI modeButtonText;
-    [SerializeField] private TextMeshProUGUI shapeButtonText;
-    [SerializeField] private Button toggleAnimButton;
-    [SerializeField] private Button toggleShapeButton;
-    [SerializeField] private Button resetButton;
 
     // Roots of f(z) = z^3 - 1 = 0:
     // r0 = (1, 0), r1 = (-0.5, +sqrt(3)/2), r2 = (-0.5, -sqrt(3)/2)
     private const float Root1Y = 0.8660254f;
 
-    // Self-similar fractal boundary point on the negative real axis (2*z^3 + 1 = 0 => z = -2^(-1/3))
+    // 6-fold self-similar fractal nexus (2*z^3 + 1 = 0 => z = -2^(-1/3))
     private static readonly Vector2 BoundaryAttractor = new Vector2(-0.7937005f, 0.0f);
 
     private Texture2D _fractalTexture;
     private Material _runtimeMaterial;
-    private bool _autoAnimate = true;
-    private bool _showCubeMode;
     private float _animTime;
-
     private Vector2 _currentCenter = BoundaryAttractor;
     private float _currentZoom = 0.55f;
     private float _currentAngle;
@@ -49,49 +34,37 @@ public class NewtonFractalGenerator : MonoBehaviour
 
     private void Awake()
     {
+        if (cubeRenderer == null)
+        {
+            cubeRenderer = GetComponent<Renderer>();
+        }
+        if (cubeTransform == null)
+        {
+            cubeTransform = cubeRenderer != null ? cubeRenderer.transform : transform;
+        }
+
         _fractalTexture = new Texture2D(textureSize, textureSize, TextureFormat.RGBA32, false)
         {
             name = "NewtonFractalRuntimeTex",
             filterMode = FilterMode.Bilinear,
-            wrapMode = TextureWrapMode.Clamp
+            wrapMode = TextureWrapMode.Clamp,
+            anisoLevel = 4
         };
 
-        if (plateRenderer != null && plateRenderer.sharedMaterial != null)
+        if (cubeRenderer != null && cubeRenderer.sharedMaterial != null)
         {
-            _runtimeMaterial = new Material(plateRenderer.sharedMaterial);
+            _runtimeMaterial = new Material(cubeRenderer.sharedMaterial);
             _runtimeMaterial.mainTexture = _fractalTexture;
             if (_runtimeMaterial.HasProperty("_BaseMap"))
             {
                 _runtimeMaterial.SetTexture("_BaseMap", _fractalTexture);
             }
-            plateRenderer.sharedMaterial = _runtimeMaterial;
-        }
-
-        if (cubeRenderer != null && _runtimeMaterial != null)
-        {
+            if (_runtimeMaterial.HasProperty("_EmissionMap"))
+            {
+                _runtimeMaterial.SetTexture("_EmissionMap", _fractalTexture);
+            }
             cubeRenderer.sharedMaterial = _runtimeMaterial;
         }
-
-        if (toggleAnimButton != null)
-        {
-            toggleAnimButton.onClick.RemoveAllListeners();
-            toggleAnimButton.onClick.AddListener(ToggleAutoAnimate);
-        }
-
-        if (toggleShapeButton != null)
-        {
-            toggleShapeButton.onClick.RemoveAllListeners();
-            toggleShapeButton.onClick.AddListener(ToggleShapeMode);
-        }
-
-        if (resetButton != null)
-        {
-            resetButton.onClick.RemoveAllListeners();
-            resetButton.onClick.AddListener(ResetView);
-        }
-
-        ApplyShapeVisibility();
-        UpdateButtonLabels();
     }
 
     private void Start()
@@ -113,110 +86,23 @@ public class NewtonFractalGenerator : MonoBehaviour
 
     private void Update()
     {
-        HandleManualInput();
+        _animTime += Time.deltaTime;
 
-        if (_autoAnimate)
+        float zoomPhase = 0.5f - 0.5f * Mathf.Cos(_animTime * zoomCycleSpeed);
+        _currentZoom = 0.45f * Mathf.Pow(1000f, zoomPhase);
+
+        float viewSpan = 1f / _currentZoom;
+        float scrollX = BoundaryAttractor.x + Mathf.Cos(_animTime * scrollSpeed) * (viewSpan * 0.24f);
+        float scrollY = BoundaryAttractor.y + Mathf.Sin(_animTime * scrollSpeed * 1.35f) * (viewSpan * 0.20f);
+        _currentCenter = new Vector2(scrollX, scrollY);
+        _currentAngle = _animTime * 0.18f;
+
+        if (cubeTransform != null)
         {
-            _animTime += Time.deltaTime;
-
-            // Smooth infinite-feel zoom cycle (0.45x <-> 450x) + viewport-proportional scrolling around the 6-fold fractal nexus
-            float zoomPhase = 0.5f - 0.5f * Mathf.Cos(_animTime * zoomCycleSpeed);
-            _currentZoom = 0.45f * Mathf.Pow(1000f, zoomPhase);
-
-            float viewSpan = 1f / _currentZoom;
-            float scrollX = BoundaryAttractor.x + Mathf.Cos(_animTime * scrollSpeed) * (viewSpan * 0.24f);
-            float scrollY = BoundaryAttractor.y + Mathf.Sin(_animTime * scrollSpeed * 1.35f) * (viewSpan * 0.20f);
-            _currentCenter = new Vector2(scrollX, scrollY);
-            _currentAngle = _animTime * 0.18f;
-        }
-
-        if (_showCubeMode && cubeContainer != null)
-        {
-            cubeContainer.transform.Rotate(new Vector3(16f, 26f, 9f) * Time.deltaTime, Space.World);
+            cubeTransform.Rotate(cubeRotationSpeed * Time.deltaTime, Space.World);
         }
 
         RenderFractalFrame();
-        UpdateStatusHud();
-    }
-
-    private void HandleManualInput()
-    {
-        if (Mouse.current != null)
-        {
-            float scrollY = Mouse.current.scroll.ReadValue().y;
-            if (Mathf.Abs(scrollY) > 0.01f)
-            {
-                _autoAnimate = false;
-                UpdateButtonLabels();
-                float factor = scrollY > 0f ? 1.15f : (1f / 1.15f);
-                _currentZoom = Mathf.Clamp(_currentZoom * factor, 0.25f, 2500f);
-            }
-
-            if (Mouse.current.rightButton.isPressed)
-            {
-                _autoAnimate = false;
-                UpdateButtonLabels();
-                Vector2 delta = Mouse.current.delta.ReadValue();
-                float worldPerPixel = 1f / (textureSize * _currentZoom * 0.5f);
-                _currentCenter -= delta * worldPerPixel;
-            }
-        }
-    }
-
-    public void ToggleAutoAnimate()
-    {
-        _autoAnimate = !_autoAnimate;
-        UpdateButtonLabels();
-    }
-
-    public void ToggleShapeMode()
-    {
-        _showCubeMode = !_showCubeMode;
-        ApplyShapeVisibility();
-        UpdateButtonLabels();
-    }
-
-    public void ResetView()
-    {
-        _animTime = 0f;
-        _currentCenter = BoundaryAttractor;
-        _currentZoom = 0.55f;
-        _currentAngle = 0f;
-        _autoAnimate = true;
-        UpdateButtonLabels();
-    }
-
-    private void ApplyShapeVisibility()
-    {
-        if (plateContainer != null)
-        {
-            plateContainer.SetActive(!_showCubeMode);
-        }
-        if (cubeContainer != null)
-        {
-            cubeContainer.SetActive(_showCubeMode);
-        }
-    }
-
-    private void UpdateButtonLabels()
-    {
-        if (modeButtonText != null)
-        {
-            modeButtonText.text = _autoAnimate ? "АНИМАЦИЯ: ВКЛ" : "АНИМАЦИЯ: ПАУЗА";
-        }
-        if (shapeButtonText != null)
-        {
-            shapeButtonText.text = _showCubeMode ? "ФОРМА: 3D КУБ" : "ФОРМА: ПЛИТА";
-        }
-    }
-
-    private void UpdateStatusHud()
-    {
-        if (statusText != null)
-        {
-            statusText.text =
-                $"ФРАКТАЛ НЬЮТОНА  f(z) = z³ − 1   |   ЗУМ: ×{_currentZoom:F1}   |   ЦЕНТР: ({_currentCenter.x:F3}, {_currentCenter.y:F3})";
-        }
     }
 
     public void RenderFractalFrame()
@@ -230,7 +116,7 @@ public class NewtonFractalGenerator : MonoBehaviour
         float sinA = Mathf.Sin(_currentAngle);
 
         const float epsSq = 0.00015f;
-        const float logEps = -8.804875f; // ln(0.00015)
+        const float logEps = -8.804875f;
 
         Color root0 = NewtonFractalPalette.Root0Cyan;
         Color root1 = NewtonFractalPalette.Root1Magenta;
@@ -256,8 +142,7 @@ public class NewtonFractalGenerator : MonoBehaviour
                 for (; iter < maxIterations; iter++)
                 {
                     float dx0 = zx - 1f;
-                    float dy0 = zy;
-                    float d0 = dx0 * dx0 + dy0 * dy0;
+                    float d0 = dx0 * dx0 + zy * zy;
                     if (d0 < epsSq)
                     {
                         rootIndex = 0;
@@ -284,8 +169,6 @@ public class NewtonFractalGenerator : MonoBehaviour
                         break;
                     }
 
-                    // Newton step for f(z) = z^3 - 1:
-                    // z_{n+1} = (2 * z^3 + 1) / (3 * z^2)
                     float x2 = zx * zx;
                     float y2 = zy * zy;
                     float r2 = x2 + y2;
@@ -294,11 +177,8 @@ public class NewtonFractalGenerator : MonoBehaviour
                         break;
                     }
 
-                    // z^2 = (x2 - y2) + i*(2*zx*zy)
                     float z2x = x2 - y2;
                     float z2y = 2f * zx * zy;
-
-                    // z^3 = zx*(x2 - 3*y2) + i*zy*(3*x2 - y2)
                     float numX = 2f * zx * (x2 - 3f * y2) + 1f;
                     float numY = 2f * zy * (3f * x2 - y2);
 
@@ -307,20 +187,15 @@ public class NewtonFractalGenerator : MonoBehaviour
                     zy = (numY * z2x - numX * z2y) * invDenom;
                 }
 
-                Color baseRootColor;
-                if (rootIndex == 0) baseRootColor = root0;
-                else if (rootIndex == 1) baseRootColor = root1;
-                else if (rootIndex == 2) baseRootColor = root2;
-                else baseRootColor = ridge;
-
                 if (rootIndex < 0)
                 {
                     pixels[rowOffset + x] = ridge;
                 }
                 else
                 {
+                    Color baseRootColor = rootIndex == 0 ? root0 : (rootIndex == 1 ? root1 : root2);
                     float safeDist = Mathf.Max(distSq, 1e-12f);
-                    float frac = Mathf.Clamp01(Mathf.Log(Mathf.Log(safeDist) / logEps) / 1.0986123f); // ln(3)
+                    float frac = Mathf.Clamp01(Mathf.Log(Mathf.Log(safeDist) / logEps) / 1.0986123f);
                     float smoothIter = Mathf.Max(0f, iter - frac);
                     float shade = 1f / (1f + 0.14f * smoothIter);
                     float highlight = 0.22f * Mathf.Sin(smoothIter * 0.85f);

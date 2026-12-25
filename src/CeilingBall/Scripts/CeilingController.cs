@@ -17,6 +17,7 @@ public class CeilingController : MonoBehaviour
         Vector3 pos = transform.position;
         pos.y = startCenterY;
         transform.position = pos;
+        Physics.SyncTransforms();
     }
 
     public void StepDescent(float deltaTime, float elapsedTime)

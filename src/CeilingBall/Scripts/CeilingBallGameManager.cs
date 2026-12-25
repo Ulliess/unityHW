@@ -16,24 +16,19 @@ public class CeilingBallGameManager : MonoBehaviour
     [Header("Gameplay References")]
     [SerializeField] private BallController ball;
     [SerializeField] private CeilingController ceiling;
-    [SerializeField] private Vector3 ballSpawnPosition = new Vector3(0f, 1.1f, 0f);
+    [SerializeField] private Vector3 ballSpawnPosition = new Vector3(0f, 0.4f, 0f);
 
-    [Header("HUD References")]
+    [Header("Minimal HUD (Time & Record Only)")]
     [SerializeField] private TextMeshProUGUI timeText;
     [SerializeField] private TextMeshProUGUI bestText;
-    [SerializeField] private TextMeshProUGUI gapText;
-    [SerializeField] private TextMeshProUGUI hintText;
 
-    [Header("Game Over UI")]
+    [Header("Minimal Restart UI")]
     [SerializeField] private GameObject gameOverPanel;
-    [SerializeField] private TextMeshProUGUI gameOverReasonText;
-    [SerializeField] private TextMeshProUGUI gameOverScoreText;
     [SerializeField] private Button restartButton;
 
     private float _elapsedTime;
     private float _bestTime;
     private float _endedCooldown;
-    private bool _hasFlappedThisRun;
     private int _runStartFrame = -1;
 
     public RunState State { get; private set; } = RunState.Playing;
@@ -58,15 +53,19 @@ public class CeilingBallGameManager : MonoBehaviour
     private void Start()
     {
         StartNewRun();
-        _runStartFrame = -1; // Allow flapping right from frame 0 of initial boot
+        _runStartFrame = -1;
     }
 
     public void StartNewRun()
     {
         State = RunState.Playing;
         _elapsedTime = 0f;
-        _hasFlappedThisRun = false;
         _runStartFrame = Time.frameCount;
+
+        if (gameOverPanel != null)
+        {
+            gameOverPanel.SetActive(false);
+        }
 
         if (ceiling != null)
         {
@@ -78,30 +77,18 @@ public class CeilingBallGameManager : MonoBehaviour
             ball.ResetBall(ballSpawnPosition);
         }
 
-        if (gameOverPanel != null)
-        {
-            gameOverPanel.SetActive(false);
-        }
-
-        if (hintText != null)
-        {
-            hintText.gameObject.SetActive(true);
-            hintText.text = "Клик в любое место экрана (или Пробел) — подбросить шарик!";
-        }
-
         RefreshHud();
     }
 
     private void Update()
     {
-        bool flapPressed = Time.frameCount != _runStartFrame && WasTapOrSpacePressed();
+        bool flapPressed = Time.frameCount > _runStartFrame && WasTapOrSpacePressed();
 
         if (State == RunState.Playing)
         {
             if (flapPressed && ball != null)
             {
                 ball.Flap();
-                _hasFlappedThisRun = true;
             }
 
             _elapsedTime += Time.deltaTime;
@@ -111,7 +98,11 @@ public class CeilingBallGameManager : MonoBehaviour
                 ceiling.StepDescent(Time.deltaTime, _elapsedTime);
             }
 
-            CheckBoundsCollision();
+            if (Time.frameCount > _runStartFrame + 1)
+            {
+                CheckBoundsCollision();
+            }
+
             RefreshHud();
         }
         else if (State == RunState.Ended)
@@ -157,30 +148,13 @@ public class CeilingBallGameManager : MonoBehaviour
         float topEdge = ball.CenterY + ball.Radius;
         float bottomEdge = ball.CenterY - ball.Radius;
 
-        if (topEdge >= ceiling.BottomY)
+        if (topEdge >= ceiling.BottomY || bottomEdge <= ceiling.FloorTopY)
         {
-            NotifyHitCeiling();
-        }
-        else if (bottomEdge <= ceiling.FloorTopY)
-        {
-            NotifyHitFloor();
+            EndRun();
         }
     }
 
-    public void NotifyHitCeiling()
-    {
-        EndRun("ПРОИГРЫШ: шарик коснулся опускающегося потолка!");
-    }
-
-    public void NotifyHitFloor()
-    {
-        string reason = _hasFlappedThisRun
-            ? "ПРОИГРЫШ: шарик упал на пол!"
-            : "ПРОИГРЫШ: шарик остался AFK и упал на пол!";
-        EndRun(reason);
-    }
-
-    public void EndRun(string reason)
+    public void EndRun()
     {
         if (State == RunState.Ended)
         {
@@ -188,15 +162,14 @@ public class CeilingBallGameManager : MonoBehaviour
         }
 
         State = RunState.Ended;
-        _endedCooldown = 0.3f;
+        _endedCooldown = 0.25f;
 
         if (ball != null)
         {
             ball.FreezeBall();
         }
 
-        bool isNewRecord = _elapsedTime > _bestTime;
-        if (isNewRecord)
+        if (_elapsedTime > _bestTime)
         {
             _bestTime = _elapsedTime;
             PlayerPrefs.SetFloat(BestTimePrefKey, _bestTime);
@@ -205,25 +178,9 @@ public class CeilingBallGameManager : MonoBehaviour
 
         RefreshHud();
 
-        if (hintText != null)
-        {
-            hintText.gameObject.SetActive(false);
-        }
-
         if (gameOverPanel != null)
         {
             gameOverPanel.SetActive(true);
-        }
-
-        if (gameOverReasonText != null)
-        {
-            gameOverReasonText.text = reason;
-        }
-
-        if (gameOverScoreText != null)
-        {
-            string recordBadge = isNewRecord ? "  (НОВЫЙ РЕКОРД!)" : "";
-            gameOverScoreText.text = $"Время: {_elapsedTime:F2} сек{recordBadge}\nЛучший результат: {_bestTime:F2} сек";
         }
     }
 
@@ -231,18 +188,13 @@ public class CeilingBallGameManager : MonoBehaviour
     {
         if (timeText != null)
         {
-            timeText.text = $"ВРЕМЯ: {_elapsedTime:F2} с";
+            timeText.text = $"Время: {_elapsedTime:F2} с";
         }
 
         if (bestText != null)
         {
             float displayBest = Mathf.Max(_bestTime, _elapsedTime);
-            bestText.text = $"РЕКОРД: {displayBest:F2} с";
-        }
-
-        if (gapText != null && ceiling != null)
-        {
-            gapText.text = $"ЗАЗОР: {ceiling.CurrentGap:F2} м";
+            bestText.text = $"Рекорд: {displayBest:F2} с";
         }
     }
 }

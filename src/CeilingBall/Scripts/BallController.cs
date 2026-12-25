@@ -4,16 +4,17 @@ using UnityEngine;
 public class BallController : MonoBehaviour
 {
     [SerializeField] private Rigidbody body;
-    [SerializeField] private float flapVelocity = 6.9f;
-    [SerializeField] private float gravityAcceleration = 18.5f;
+    [SerializeField] private float flapVelocity = 6.8f;
+    [SerializeField] private float gravityAcceleration = 16.5f;
     [SerializeField] private float ballRadius = 0.42f;
 
     private CeilingBallGameManager _manager;
     private bool _isActive;
     private float _pulseTimer;
+    private int _ignoreCollisionsUntilFrame;
 
     public float Radius => ballRadius;
-    public float CenterY => transform.position.y;
+    public float CenterY => body != null && !body.isKinematic ? body.position.y : transform.position.y;
 
     private void Awake()
     {
@@ -29,7 +30,6 @@ public class BallController : MonoBehaviour
     {
         body.useGravity = false;
         body.collisionDetectionMode = CollisionDetectionMode.Continuous;
-        body.interpolation = RigidbodyInterpolation.Interpolate;
         body.constraints = RigidbodyConstraints.FreezePositionX
                          | RigidbodyConstraints.FreezePositionZ
                          | RigidbodyConstraints.FreezeRotation;
@@ -42,13 +42,27 @@ public class BallController : MonoBehaviour
 
     public void ResetBall(Vector3 spawnPosition)
     {
-        ConfigureRigidbody();
-        body.isKinematic = false;
+        _isActive = false;
+        _pulseTimer = 0f;
+
+        // Teleport cleanly while kinematic and without interpolation so PhysX never snaps back to the floor
+        body.interpolation = RigidbodyInterpolation.None;
+        body.isKinematic = true;
+
         transform.position = spawnPosition;
         transform.localScale = Vector3.one * (ballRadius * 2f);
-        body.linearVelocity = Vector3.zero;
+        body.position = spawnPosition;
+        Physics.SyncTransforms();
+
+        ConfigureRigidbody();
+        body.isKinematic = false;
+        body.position = spawnPosition;
+        body.linearVelocity = new Vector3(0f, flapVelocity * 0.78f, 0f);
         body.angularVelocity = Vector3.zero;
-        _pulseTimer = 0f;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.WakeUp();
+
+        _ignoreCollisionsUntilFrame = Time.frameCount + 2;
         _isActive = true;
     }
 
@@ -60,6 +74,7 @@ public class BallController : MonoBehaviour
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
         }
+        body.interpolation = RigidbodyInterpolation.None;
         body.isKinematic = true;
         transform.localScale = Vector3.one * (ballRadius * 2f);
     }
@@ -90,7 +105,7 @@ public class BallController : MonoBehaviour
         if (_pulseTimer > 0f)
         {
             _pulseTimer = Mathf.Max(0f, _pulseTimer - Time.deltaTime * 6.5f);
-            float stretch = 1f + 0.16f * Mathf.Sin(_pulseTimer * Mathf.PI);
+            float stretch = 1f + 0.14f * Mathf.Sin(_pulseTimer * Mathf.PI);
             float squash = 1f / Mathf.Sqrt(stretch);
             float baseDiameter = ballRadius * 2f;
             transform.localScale = new Vector3(baseDiameter * squash, baseDiameter * stretch, baseDiameter * squash);
@@ -99,19 +114,15 @@ public class BallController : MonoBehaviour
 
     private void OnCollisionEnter(Collision collision)
     {
-        if (!_isActive || _manager == null)
+        if (!_isActive || _manager == null || Time.frameCount <= _ignoreCollisionsUntilFrame)
         {
             return;
         }
 
         string hitName = collision.gameObject.name;
-        if (hitName.Contains("Ceiling"))
+        if (hitName.Contains("Ceiling") || hitName.Contains("Floor"))
         {
-            _manager.NotifyHitCeiling();
-        }
-        else if (hitName.Contains("Floor"))
-        {
-            _manager.NotifyHitFloor();
+            _manager.EndRun();
         }
     }
 }
