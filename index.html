@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unity WebGL Проекты — Павел Банеев</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #172554 0%, #090d1a 60%);
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 16px;
+    }
+    .container {
+      max-width: 920px;
+      width: 100%;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 36px;
+    }
+    header h1 {
+      font-size: 2.1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+    header p {
+      color: #94a3b8;
+      font-size: 1rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 24px;
+    }
+    .card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 16px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: #38bdf8;
+      box-shadow: 0 16px 36px rgba(14, 165, 233, 0.16);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+      width: fit-content;
+    }
+    .badge.game { background: rgba(30, 227, 255, 0.14); color: #22d3ee; }
+    .badge.fractal { background: rgba(255, 51, 119, 0.15); color: #fb7185; }
+    .card h2 {
+      font-size: 1.4rem;
+      margin-bottom: 10px;
+    }
+    .card p {
+      color: #cbd5e1;
+      font-size: 0.95rem;
+      line-height: 1.55;
+      margin-bottom: 22px;
+    }
+    .btn {
+      display: inline-block;
+      text-align: center;
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 0.95rem;
+      padding: 12px 18px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #ffffff;
+      transition: opacity 0.15s ease;
+    }
+    .btn:hover { opacity: 0.92; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Unity 3D / WebGL Проекты</h1>
+      <p>Павел Банеев • Выберите проект для запуска в браузере</p>
+    </header>
+    <div class="grid">
+      <div class="card">
+        <div>
+          <span class="badge game">Проект 1 • 3D Arcade</span>
+          <h2>Шарик и Потолок (Ceiling Ball)</h2>
+          <p>3D-шарик под действием гравитации и непрерывно опускающийся сверху потолок. Подбрасывайте шарик кликом в любое место экрана (или Пробелом) и продержитесь максимальное время, не коснувшись пола и потолка.</p>
+        </div>
+        <a class="btn" href="./ceiling-ball/">Запустить игру →</a>
+      </div>
+      <div class="card">
+        <div>
+          <span class="badge fractal">Проект 2 • Procedural Texture2D</span>
+          <h2>Анимированный Фрактал Ньютона</h2>
+          <p>Процедурная генерация текстуры фрактала Ньютона f(z) = z³ − 1 в реальном времени на 3D-плите и вращающемся 3D-кубе с непрерывной анимацией зума и скролла (плюс ручной зум колесом мыши).</p>
+        </div>
+        <a class="btn" href="./newton-fractal/">Открыть фрактал →</a>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
