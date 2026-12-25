@@ -72,18 +72,19 @@
     const overlay = document.querySelector("#loading-overlay");
     const barFill = document.querySelector("#bar-fill");
     const buildUrl = "Build";
+    const v = "?v=4";
     const config = {
       arguments: [],
-      dataUrl: buildUrl + "/ceiling-ball.data",
-      frameworkUrl: buildUrl + "/ceiling-ball.framework.js",
-      codeUrl: buildUrl + "/ceiling-ball.wasm",
+      dataUrl: buildUrl + "/ceiling-ball.data" + v,
+      frameworkUrl: buildUrl + "/ceiling-ball.framework.js" + v,
+      codeUrl: buildUrl + "/ceiling-ball.wasm" + v,
       streamingAssetsUrl: "StreamingAssets",
       companyName: "PavelBaneev",
       productName: "Ceiling Ball 3D",
-      productVersion: "0.3.0"
+      productVersion: "0.4.0"
     };
     const script = document.createElement("script");
-    script.src = buildUrl + "/ceiling-ball.loader.js";
+    script.src = buildUrl + "/ceiling-ball.loader.js" + v;
     script.onload = () => {
       createUnityInstance(canvas, config, (progress) => {
         barFill.style.width = (100 * progress) + "%";

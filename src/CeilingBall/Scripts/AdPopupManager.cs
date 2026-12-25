@@ -141,8 +141,16 @@ public class AdPopupManager : MonoBehaviour
             ReloadAdTextures();
         }
 
-        float width = Random.Range(360f, 460f);
-        float height = Random.Range(250f, 330f);
+        Texture2D chosenTex = _adPool[Random.Range(0, _adPool.Count)];
+        float aspect = (chosenTex != null && chosenTex.height > 0)
+            ? Mathf.Clamp(chosenTex.width / (float)chosenTex.height, 0.48f, 2.2f)
+            : 1.4f;
+
+        float baseScale = Random.Range(270f, 360f);
+        float imgWidth = aspect >= 1f ? baseScale * Mathf.Sqrt(aspect) : baseScale * aspect;
+        float imgHeight = imgWidth / aspect;
+        float width = Mathf.Clamp(imgWidth + 6f, 220f, 480f);
+        float height = Mathf.Clamp(imgHeight + 29f, 200f, 480f);
 
         Vector2 containerSize = adsContainer.rect.size;
         if (containerSize.x < 100f || containerSize.y < 100f)
@@ -215,7 +223,7 @@ public class AdPopupManager : MonoBehaviour
         bodyRt.offsetMax = new Vector2(-3f, -26f);
 
         RawImage rawImg = bodyGo.AddComponent<RawImage>();
-        rawImg.texture = _adPool[Random.Range(0, _adPool.Count)];
+        rawImg.texture = chosenTex;
         rawImg.color = Color.white;
         rawImg.raycastTarget = true;
 
