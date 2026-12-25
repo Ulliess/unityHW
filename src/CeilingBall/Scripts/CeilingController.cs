@@ -4,8 +4,8 @@ public class CeilingController : MonoBehaviour
 {
     [SerializeField] private float startCenterY = 4.6f;
     [SerializeField] private float halfHeight = 0.55f;
-    [SerializeField] private float baseDescendSpeed = 0.24f;
-    [SerializeField] private float speedPerSecond = 0.005f;
+    [SerializeField] private float baseDescendSpeed = 0.085f;
+    [SerializeField] private float speedPerSecond = 0.0012f;
     [SerializeField] private float floorTopY = -3.4f;
 
     public float BottomY => transform.position.y - halfHeight;

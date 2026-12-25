@@ -16,6 +16,7 @@ public class CeilingBallGameManager : MonoBehaviour
     [Header("Gameplay References")]
     [SerializeField] private BallController ball;
     [SerializeField] private CeilingController ceiling;
+    [SerializeField] private AdPopupManager adManager;
     [SerializeField] private Vector3 ballSpawnPosition = new Vector3(0f, 0.4f, 0f);
 
     [Header("Minimal HUD (Time & Record Only)")]
@@ -28,7 +29,6 @@ public class CeilingBallGameManager : MonoBehaviour
 
     private float _elapsedTime;
     private float _bestTime;
-    private float _endedCooldown;
     private int _runStartFrame = -1;
 
     public RunState State { get; private set; } = RunState.Playing;
@@ -67,6 +67,11 @@ public class CeilingBallGameManager : MonoBehaviour
             gameOverPanel.SetActive(false);
         }
 
+        if (adManager != null)
+        {
+            adManager.ResetAds();
+        }
+
         if (ceiling != null)
         {
             ceiling.ResetCeiling();
@@ -82,60 +87,39 @@ public class CeilingBallGameManager : MonoBehaviour
 
     private void Update()
     {
-        bool flapPressed = Time.frameCount > _runStartFrame && WasTapOrSpacePressed();
-
-        if (State == RunState.Playing)
+        if (State != RunState.Playing)
         {
-            if (flapPressed && ball != null)
+            return;
+        }
+
+        if (Time.frameCount > _runStartFrame && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        {
+            Vector2 mousePos = Mouse.current.position.ReadValue();
+            bool blockedByAd = adManager != null && adManager.IsScreenPointBlockedByAd(mousePos);
+            if (!blockedByAd && ball != null)
             {
                 ball.Flap();
             }
-
-            _elapsedTime += Time.deltaTime;
-
-            if (ceiling != null)
-            {
-                ceiling.StepDescent(Time.deltaTime, _elapsedTime);
-            }
-
-            if (Time.frameCount > _runStartFrame + 1)
-            {
-                CheckBoundsCollision();
-            }
-
-            RefreshHud();
         }
-        else if (State == RunState.Ended)
+
+        _elapsedTime += Time.deltaTime;
+
+        if (ceiling != null)
         {
-            if (_endedCooldown > 0f)
-            {
-                _endedCooldown -= Time.unscaledDeltaTime;
-            }
-            else if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
-            {
-                StartNewRun();
-            }
+            ceiling.StepDescent(Time.deltaTime, _elapsedTime);
         }
-    }
 
-    private static bool WasTapOrSpacePressed()
-    {
-        if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
+        if (adManager != null)
         {
-            return true;
+            adManager.TickSpawning(Time.deltaTime, _elapsedTime);
         }
 
-        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
+        if (Time.frameCount > _runStartFrame + 1)
         {
-            return true;
+            CheckBoundsCollision();
         }
 
-        if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
-        {
-            return true;
-        }
-
-        return false;
+        RefreshHud();
     }
 
     private void CheckBoundsCollision()
@@ -162,7 +146,6 @@ public class CeilingBallGameManager : MonoBehaviour
         }
 
         State = RunState.Ended;
-        _endedCooldown = 0.25f;
 
         if (ball != null)
         {
@@ -180,6 +163,7 @@ public class CeilingBallGameManager : MonoBehaviour
 
         if (gameOverPanel != null)
         {
+            gameOverPanel.transform.SetAsLastSibling();
             gameOverPanel.SetActive(true);
         }
     }
